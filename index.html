@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<title>Aset Ku Final</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<style>
+body{margin:0;font-family:Arial;background:#f2f3f7}
+header{background:#111;color:white;text-align:center;padding:15px;font-weight:bold}
+
+#pinScreen{
+    display:flex;flex-direction:column;
+    justify-content:center;align-items:center;
+    height:100vh;background:white;
+}
+
+.tab{display:flex}
+.tab button{flex:1;padding:10px;border:none;font-weight:bold}
+.active{background:#111;color:white}
+.notactive{background:#ddd}
+
+.container{padding:10px}
+.card{
+    background:white;padding:12px;
+    border-radius:12px;margin-top:10px;
+}
+
+input,select,button{
+    width:100%;padding:10px;margin-top:6px;
+    border-radius:10px;border:1px solid #ccc;
+}
+button{background:#111;color:white;border:none}
+
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{background:#111;color:white;padding:8px}
+td{padding:6px;border-bottom:1px solid #ddd;text-align:center}
+
+.hidden{display:none}
+.summary{
+    background:#111;color:white;
+    padding:12px;border-radius:12px;
+    margin-top:10px;
+}
+</style>
+</head>
+
+<body>
+
+<!-- PIN -->
+<div id="pinScreen">
+<h2>🔐 Masukkan PIN</h2>
+<input type="password" id="pinInput">
+<button onclick="login()">Masuk</button>
+</div>
+
+<div id="app" style="display:none">
+
+<header>📊 ASET KU PRO</header>
+
+<div class="tab">
+<button onclick="show('rekap')">📊 Rekap</button>
+<button onclick="show('emas')">🪙 Emas</button>
+<button onclick="show('atm')">💳 ATM</button>
+<button onclick="show('trans')">💸 Transaksi</button>
+</div>
+
+<div class="container">
+
+<!-- REKAP -->
+<div id="rekap">
+<div class="summary">
+Total ATM : Rp <span id="rAtm">0</span><br>
+Total Gram Emas : <span id="rGram">0</span> gr<br>
+Total Modal Emas : Rp <span id="rEmas">0</span><br>
+Total Aset : Rp <span id="rTotal">0</span><br>
+Total Pengeluaran : Rp <span id="rOut">0</span>
+</div>
+</div>
+
+<!-- EMAS -->
+<div id="emas" class="hidden">
+<div class="card">
+<input id="merk" placeholder="Merk (Antam / UBS)">
+<input id="gram" type="number" placeholder="Gram">
+<input id="qty" type="number" placeholder="Qty">
+<input id="beli" placeholder="Harga Beli / gram" oninput="rp(this)">
+<button onclick="addEmas()">Simpan</button>
+</div>
+
+<div class="card">
+<table>
+<tr><th>Merk</th><th>Total Gram</th><th>Total Modal</th><th>Aksi</th></tr>
+<tbody id="listEmas"></tbody>
+</table>
+</div>
+</div>
+
+<!-- ATM -->
+<div id="atm" class="hidden">
+<div class="card">
+<input id="namaAtm" placeholder="Nama ATM">
+<input id="saldoAtm" placeholder="Saldo" oninput="rp(this)">
+<button onclick="addAtm()">Tambah</button>
+</div>
+
+<div class="card">
+<table>
+<tr><th>Bank</th><th>Saldo</th></tr>
+<tbody id="listAtm"></tbody>
+</table>
+</div>
+</div>
+
+<!-- TRANSAKSI -->
+<div id="trans" class="hidden">
+<div class="card">
+<select id="pilihAtm"></select>
+<input id="jumlah" placeholder="Jumlah" oninput="rp(this)">
+<input id="ket" placeholder="Keterangan">
+<button onclick="addTrans()">Simpan</button>
+</div>
+
+<div class="card">
+<table>
+<tr><th>ATM</th><th>Ket</th><th>Jumlah</th></tr>
+<tbody id="listTrans"></tbody>
+</table>
+</div>
+</div>
+
+</div>
+</div>
+
+<script>
+const PIN="654321";
+
+function login(){
+    if(pinInput.value===PIN){
+        pinScreen.style.display="none";
+        app.style.display="block";
+        render();
+    } else alert("PIN salah!");
+}
+
+let emas=JSON.parse(localStorage.emas||"[]");
+let atm=JSON.parse(localStorage.atm||"[]");
+let trans=JSON.parse(localStorage.trans||"[]");
+
+let editIndex=null;
+
+function rp(el){
+    let v=el.value.replace(/\D/g,'');
+    el.value=v?Number(v).toLocaleString('id-ID'):'';
+}
+function num(v){return Number(v.replace(/\./g,''));}
+
+function show(id){
+    ["rekap","emas","atm","trans"].forEach(x=>{
+        document.getElementById(x).classList.add("hidden");
+    });
+    document.getElementById(id).classList.remove("hidden");
+}
+
+// ===== EMAS =====
+function addEmas(){
+    let dataBaru={
+        merk:merk.value,
+        gram:+gram.value,
+        qty:+qty.value,
+        beli:num(beli.value)
+    };
+
+    if(editIndex!==null){
+        emas[editIndex]=dataBaru;
+        editIndex=null;
+    }else{
+        emas.push(dataBaru);
+    }
+
+    localStorage.emas=JSON.stringify(emas);
+
+    merk.value=""; gram.value=""; qty.value=""; beli.value="";
+    render();
+}
+
+function editEmas(i){
+    let e=emas[i];
+    merk.value=e.merk;
+    gram.value=e.gram;
+    qty.value=e.qty;
+    beli.value=e.beli.toLocaleString('id-ID');
+    editIndex=i;
+}
+
+function hapusEmas(i){
+    if(confirm("Hapus data emas?")){
+        emas.splice(i,1);
+        localStorage.emas=JSON.stringify(emas);
+        render();
+    }
+}
+
+// ===== ATM =====
+function addAtm(){
+    atm.push({
+        nama:namaAtm.value,
+        saldo:num(saldoAtm.value)
+    });
+    localStorage.atm=JSON.stringify(atm);
+    render();
+}
+
+// ===== TRANSAKSI =====
+function addTrans(){
+    let i=pilihAtm.value;
+    let j=num(jumlah.value);
+
+    atm[i].saldo-=j;
+
+    trans.push({
+        atm:atm[i].nama,
+        ket:ket.value,
+        jumlah:j
+    });
+
+    localStorage.atm=JSON.stringify(atm);
+    localStorage.trans=JSON.stringify(trans);
+
+    render();
+}
+
+// ===== RENDER =====
+function render(){
+
+// ATM
+let totalAtm=0;
+let htmlAtm="";
+atm.forEach(a=>{
+    totalAtm+=a.saldo;
+    htmlAtm+=`<tr><td>${a.nama}</td><td>${a.saldo.toLocaleString()}</td></tr>`;
+});
+listAtm.innerHTML=htmlAtm;
+
+// SELECT
+pilihAtm.innerHTML="";
+atm.forEach((a,i)=>{
+    pilihAtm.innerHTML+=`<option value="${i}">${a.nama}</option>`;
+});
+
+// EMAS
+let totalEmas=0;
+let totalGram=0;
+let htmlEmas="";
+
+emas.forEach((e,i)=>{
+    let g=e.gram*e.qty;
+    let total=g*e.beli;
+
+    totalGram+=g;
+    totalEmas+=total;
+
+    htmlEmas+=`
+    <tr>
+    <td>${e.merk}</td>
+    <td>${g}</td>
+    <td>${total.toLocaleString()}</td>
+    <td>
+        <button onclick="editEmas(${i})">✏️</button>
+        <button onclick="hapusEmas(${i})">🗑️</button>
+    </td>
+    </tr>`;
+});
+listEmas.innerHTML=htmlEmas;
+
+// TRANSAKSI
+let totalOut=0;
+let htmlTrans="";
+trans.slice().reverse().forEach(t=>{
+    totalOut+=t.jumlah;
+    htmlTrans+=`
+    <tr>
+    <td>${t.atm}</td>
+    <td>${t.ket}</td>
+    <td>${t.jumlah.toLocaleString()}</td>
+    </tr>`;
+});
+listTrans.innerHTML=htmlTrans;
+
+// REKAP
+rAtm.innerText=totalAtm.toLocaleString();
+rEmas.innerText=totalEmas.toLocaleString();
+rTotal.innerText=(totalAtm+totalEmas).toLocaleString();
+rOut.innerText=totalOut.toLocaleString();
+rGram.innerText=totalGram;
+}
+</script>
+
+</body>
+</html>
